@@ -1,8 +1,8 @@
 {
   "generated": true,
   "faculty": "informatique",
-  "syncedAt": "2026-12-04T20:50:08.635Z",
-  "count": 1434,
+  "syncedAt": "2026-12-06T20:30:16.750Z",
+  "count": 1445,
   "resources": [
     {
       "id": "res_cahxtxt63r",
@@ -375,6 +375,62 @@
         "en"
       ],
       "addedAt": "2026-12-02",
+      "status": "active"
+    },
+    {
+      "id": "res_hn4db3dyjg",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "ing-tc",
+        "year": "ing2"
+      },
+      "title": "ING2 Section B 2025-2026: examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/1CS9D59ZZjxYVD6IpTZBdc_goR5im03tO",
+      "driveId": "1CS9D59ZZjxYVD6IpTZBdc_goR5im03tO",
+      "driveType": "folder",
+      "academicYear": "2025-2026",
+      "types": [
+        "examens",
+        "corriges"
+      ],
+      "languages": [
+        "fr",
+        "en"
+      ],
+      "contributor": "Wakawaka",
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
+      "id": "res_puawlwbgrj",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "ing-tc",
+        "year": "ing2"
+      },
+      "title": "ING2 Info 2024-2025: cours, TD, TP, examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/13qIbFQ12-31T319YZ1_Tjs6k532u87R5",
+      "driveId": "13qIbFQ12-31T319YZ1_Tjs6k532u87R5",
+      "driveType": "folder",
+      "academicYear": "2024-2025",
+      "types": [
+        "cours",
+        "td",
+        "tp",
+        "examens",
+        "corriges",
+        "beskri",
+        "resumes",
+        "livres"
+      ],
+      "languages": [
+        "fr",
+        "en"
+      ],
+      "contributor": "MOULOUDJ Imene",
+      "addedAt": "2026-12-06",
       "status": "active"
     },
     {
@@ -916,6 +972,34 @@
       "status": "active"
     },
     {
+      "id": "res_aukbomr5rq",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-acad",
+        "year": "l3",
+        "semester": "s5"
+      },
+      "title": "L3 ACAD S5 (2020-2021): cours, TP, examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/1lYUPkbqovM8_nmnFYwVlLGKwJrxdtjy7",
+      "driveId": "1lYUPkbqovM8_nmnFYwVlLGKwJrxdtjy7",
+      "driveType": "folder",
+      "academicYear": "2020-2021",
+      "types": [
+        "cours",
+        "tp",
+        "examens",
+        "corriges",
+        "resumes"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "contributor": "Nomad",
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
       "id": "res_y6pyx7hovg",
       "faculty": "informatique",
       "target": {
@@ -1051,6 +1135,34 @@
       "status": "active"
     },
     {
+      "id": "res_e7wfprwbe4",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-acad",
+        "year": "l3",
+        "semester": "s6"
+      },
+      "title": "L3 ACAD S6 (2020-2021): cours, examens, corrigés et TP",
+      "url": "https://drive.google.com/drive/folders/1thPE-XGecFT7qIoLugp5OJLGCWIoadZ9",
+      "driveId": "1thPE-XGecFT7qIoLugp5OJLGCWIoadZ9",
+      "driveType": "folder",
+      "academicYear": "2020-2021",
+      "types": [
+        "cours",
+        "examens",
+        "corriges",
+        "resumes",
+        "tp"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "contributor": "Nomad",
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
       "id": "res_6q5rk445qw",
       "faculty": "informatique",
       "target": {
@@ -1092,6 +1204,82 @@
         "fr"
       ],
       "addedAt": "2026-11-29",
+      "status": "active"
+    },
+    {
+      "id": "res_ttzlxwqmxi",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l2"
+      },
+      "title": "L2 ISIL B 2025-2026: cours, TD et TP",
+      "url": "https://drive.google.com/drive/folders/1RDhZZwLwDIlbSwsug_mLYef3TP0ott2Q",
+      "driveId": "1RDhZZwLwDIlbSwsug_mLYef3TP0ott2Q",
+      "driveType": "folder",
+      "academicYear": "2025-2026",
+      "types": [
+        "cours",
+        "td",
+        "tp"
+      ],
+      "languages": [
+        "fr",
+        "en"
+      ],
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
+      "id": "res_sapaw2hra3",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l2"
+      },
+      "title": "L2 ISIL B 2024-2025: cours, examens, corrigés et Beskri",
+      "url": "https://drive.google.com/drive/folders/1YMN3DKpToMSh0N4e4b8sJpnpVqqZ9m3P",
+      "driveId": "1YMN3DKpToMSh0N4e4b8sJpnpVqqZ9m3P",
+      "driveType": "folder",
+      "academicYear": "2024-2025",
+      "types": [
+        "cours",
+        "examens",
+        "corriges",
+        "beskri"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
+      "id": "res_jlpxzmvyrd",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l2"
+      },
+      "title": "L2 ISIL et ACAD 2023-2024: cours, TD, TP et examens",
+      "url": "https://drive.google.com/drive/folders/1ms7DMYzwuVL7QVnc38n9J7OlHY9qfZDr",
+      "driveId": "1ms7DMYzwuVL7QVnc38n9J7OlHY9qfZDr",
+      "driveType": "folder",
+      "academicYear": "2023-2024",
+      "types": [
+        "cours",
+        "td",
+        "tp",
+        "examens"
+      ],
+      "languages": [
+        "fr",
+        "en"
+      ],
+      "addedAt": "2026-12-06",
       "status": "active"
     },
     {
@@ -1138,6 +1326,35 @@
         "fr"
       ],
       "addedAt": "2026-11-29",
+      "status": "active"
+    },
+    {
+      "id": "res_xqapbxag3h",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l2",
+        "semester": "s3"
+      },
+      "title": "L2 ISIL A S3 (2020-2021): cours, TP, examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/1eyA-VnO6eYTtzxss7dOaxJoJNl4fmSEM",
+      "driveId": "1eyA-VnO6eYTtzxss7dOaxJoJNl4fmSEM",
+      "driveType": "folder",
+      "academicYear": "2020-2021",
+      "types": [
+        "cours",
+        "tp",
+        "examens",
+        "corriges",
+        "resumes",
+        "autre"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "contributor": "Nomad",
+      "addedAt": "2026-12-06",
       "status": "active"
     },
     {
@@ -1230,6 +1447,65 @@
         "fr"
       ],
       "addedAt": "2026-11-29",
+      "status": "active"
+    },
+    {
+      "id": "res_o2ndqh7y23",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l2",
+        "semester": "s4"
+      },
+      "title": "L2 ISIL A S4 (2020-2021): cours, TP, examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/1SH5wozjZeuUmtDIeHUBAlmHQKtQBL1mr",
+      "driveId": "1SH5wozjZeuUmtDIeHUBAlmHQKtQBL1mr",
+      "driveType": "folder",
+      "academicYear": "2020-2021",
+      "types": [
+        "cours",
+        "tp",
+        "examens",
+        "corriges",
+        "resumes",
+        "autre"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "contributor": "Nomad",
+      "addedAt": "2026-12-06",
+      "status": "active"
+    },
+    {
+      "id": "res_re66n2fusv",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "licence-isil",
+        "year": "l3"
+      },
+      "title": "L3 ISIL B 2026-2027: cours, TD, TP, examens et corrigés",
+      "url": "https://drive.google.com/drive/folders/1y3KCG7JtDI5tXrL8eYCztpYbfHtoh58q",
+      "driveId": "1y3KCG7JtDI5tXrL8eYCztpYbfHtoh58q",
+      "driveType": "folder",
+      "academicYear": "2026-2027",
+      "types": [
+        "cours",
+        "td",
+        "tp",
+        "corriges",
+        "livres",
+        "examens",
+        "autre"
+      ],
+      "languages": [
+        "fr",
+        "en"
+      ],
+      "contributor": "MOULOUDJ Imene",
+      "addedAt": "2026-12-06",
       "status": "active"
     },
     {
@@ -1820,6 +2096,31 @@
       ],
       "contributor": "Djohara",
       "addedAt": "2026-11-29",
+      "status": "active"
+    },
+    {
+      "id": "res_sek4waflus",
+      "faculty": "informatique",
+      "target": {
+        "kind": "collection",
+        "trackId": "master-mind"
+      },
+      "title": "M2 MIND 2021-2022: cours, TD, TP et examens",
+      "url": "https://drive.google.com/drive/folders/1Cm12wIYQmSUNYrUgnsHJWDquwvFKLPQ1",
+      "driveId": "1Cm12wIYQmSUNYrUgnsHJWDquwvFKLPQ1",
+      "driveType": "folder",
+      "academicYear": "2021-2022",
+      "types": [
+        "cours",
+        "td",
+        "tp",
+        "examens",
+        "corriges"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "addedAt": "2026-12-06",
       "status": "active"
     },
     {
