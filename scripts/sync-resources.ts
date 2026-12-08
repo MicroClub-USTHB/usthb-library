@@ -1,10 +1,10 @@
 // pnpm sync:resources — pull approved rows from the published Google Sheet CSV into content/resources/<faculty>.json.
-// Env: RESOURCES_CSV_URL. Writes a Markdown summary to $GITHUB_STEP_SUMMARY when present.
+// Env: RESOURCES_CSV_URL, SYNC_FORCE=true to allow a large removal. Writes a Markdown summary to $GITHUB_STEP_SUMMARY when present.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseCsvObjects } from "../src/lib/csv.ts";
 import { loadContent } from "../src/lib/content/load.ts";
-import { rowsToResources } from "../src/lib/content/sync.ts";
+import { rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
 import { ContributedFile, ResourceFile } from "../src/lib/content/schemas.ts";
 
 const FACULTY = "informatique";
@@ -53,6 +53,13 @@ const after = new Set(resources.map((r) => r.id));
 const added = resources.filter((r) => !before.has(r.id)).length;
 const removed = previous.resources.filter((r) => !after.has(r.id)).length;
 const changed = JSON.stringify(previous.resources) !== JSON.stringify(resources);
+
+// Guard: a renamed column or a broken QUERY must not empty the catalog either.
+const blocked = syncGuard({ columns: Object.keys(rows[0] ?? {}), previousCount: previous.count, removed, force: process.env.SYNC_FORCE === "true" });
+if (blocked) {
+  summary(`🛑 Aborting without changes: ${blocked}.`);
+  process.exit(1);
+}
 
 if (changed) {
   const next: ResourceFile = { generated: true, faculty: FACULTY, syncedAt: new Date().toISOString(), count: resources.length, resources };

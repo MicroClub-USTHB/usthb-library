@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, parseCsvObjects } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
-import { parseModuleName, parseSheetDate, rowsToResources, type SheetRow } from "@/lib/content/sync";
+import { parseModuleName, parseSheetDate, rowsToResources, syncGuard, SHEET_COLUMNS, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
 
 const faculty = loadContent().byFaculty.get("informatique");
@@ -148,5 +148,31 @@ describe("contributed modules in the content graph", () => {
     const { content, issues } = buildFacultyContent(faculty2, raw, [], [{ id: "ia-nlp", code: "NLP", name: { fr: "NLP" }, track: "ing-ia", year: "ing5", semester: "s9", addedAt: "2026-11-28" }]);
     expect(issues).toEqual([]);
     expect(content.modules.get("ia-nlp")?.slots).toEqual([{ trackId: "ing-ia", yearId: "ing5", semesterId: "s9" }]);
+  });
+});
+
+describe("syncGuard", () => {
+  const safe = { columns: [...SHEET_COLUMNS], previousCount: 1445, removed: 3, force: false };
+
+  it("lets a normal sync through", () => {
+    expect(syncGuard(safe)).toBeNull();
+  });
+  it("stops when a required column was renamed, even when forced", () => {
+    const columns = SHEET_COLUMNS.map((c) => (c === "status" ? "statut" : c));
+    expect(syncGuard({ ...safe, columns })).toMatch(/`status`/);
+    expect(syncGuard({ ...safe, columns, force: true })).toMatch(/`status`/);
+  });
+  it("stops a sync that would remove more than 30% of the catalog unless forced", () => {
+    expect(syncGuard({ ...safe, removed: 1445 })).toMatch(/remove 1445 of 1445/);
+    expect(syncGuard({ ...safe, removed: 434 })).toMatch(/remove 434/);
+    expect(syncGuard({ ...safe, removed: 433 })).toBeNull();
+    expect(syncGuard({ ...safe, removed: 1445, force: true })).toBeNull();
+  });
+  it("does not block a small catalog", () => {
+    expect(syncGuard({ ...safe, previousCount: 20, removed: 20 })).toBeNull();
+  });
+  it("catches a renamed header in a real sheet export", () => {
+    const rows = parseCsvObjects(`Statut,URL,Title,Types\napproved,https://drive.google.com/drive/folders/${ID},TD,td\n`);
+    expect(syncGuard({ ...safe, columns: Object.keys(rows[0] ?? {}) })).toMatch(/`status`/);
   });
 });
