@@ -3,6 +3,7 @@ import { parseCsv, parseCsvObjects } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
 import { parseModuleName, parseSheetDate, rowsToResources, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
+import { ContributedModule } from "@/lib/content/schemas";
 
 const faculty = loadContent().byFaculty.get("informatique");
 if (!faculty) throw new Error("no faculty");
@@ -109,6 +110,29 @@ describe("rowsToResources", () => {
     expect(rejected).toEqual([]);
     expect(modules).toEqual([{ id: "soft-veille-technologique", code: "VT", name: { fr: "Veille technologique" }, track: "ing-soft", year: "ing3", semester: "s5", addedAt: "2026-11-02" }]);
     expect(resources[0]?.target).toEqual({ kind: "module", moduleId: "soft-veille-technologique" });
+  });
+
+  it("creates a valid module from a name with no Latin letters", () => {
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-soft", year: "ing3", semester: "s5" };
+    const { resources, rejected, modules } = rowsToResources([row(proposal)], faculty, "2026-11-28");
+    expect(rejected).toEqual([]);
+    expect(modules).toHaveLength(1);
+    const id = modules[0]?.id ?? "";
+    expect(ContributedModule.safeParse(modules[0]).success).toBe(true);
+    expect(resources[0]?.target).toEqual({ kind: "module", moduleId: id });
+    // The id is permanent: the same name gives the same id on every sync.
+    expect(rowsToResources([row(proposal)], faculty, "2026-11-29").modules[0]?.id).toBe(id);
+  });
+
+  it("does not create a module when its row is rejected", () => {
+    const { resources, rejected, modules } = rowsToResources(
+      [row({ module_id: "", module_name: "VT · Veille technologique", track: "ing-soft", year: "ing3", semester: "s5", title: "TD" })],
+      faculty,
+      "2026-11-28",
+    );
+    expect(rejected).toHaveLength(1);
+    expect(resources).toEqual([]);
+    expect(modules).toEqual([]);
   });
 
   it("reuses an existing module of the same semester instead of duplicating it", () => {
