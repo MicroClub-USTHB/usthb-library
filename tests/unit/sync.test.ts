@@ -178,6 +178,8 @@ describe("parseModuleName", () => {
   it("reads an explicit code or derives one from the name", () => {
     expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité" });
     expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning" });
+    // No Latin letters: the first 12 characters, trimmed as the modules file saves them.
+    expect(parseModuleName("الخوارزميات المتقدمة")?.code).toBe("الخوارزميات");
   });
 });
 

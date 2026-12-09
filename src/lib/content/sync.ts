@@ -61,7 +61,8 @@ export function parseModuleName(raw: string): { code: string; name: string } | n
   const [first, ...rest] = text.split(/\s+·\s+/);
   const name = (rest.length ? rest.join(" · ") : first ?? "").trim();
   if (name.length < 2) return null;
-  const code = rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase();
+  // Trimmed after slicing, as ContributedModule saves it: a cut can end on a space, and a reused module is matched by its saved code.
+  const code = (rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase()).trim();
   return { code, name };
 }
 
