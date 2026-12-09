@@ -124,6 +124,25 @@ describe("rowsToResources", () => {
     expect(rowsToResources([row(proposal)], faculty, "2026-11-29").modules[0]?.id).toBe(id);
   });
 
+  it("reuses a module with no Latin letters on the next sync, once it is saved", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    // The name's first 12 characters end on a space, so the derived code is not what the modules file keeps.
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-ia", year: "ing5", semester: "s9" };
+    const first = rowsToResources([row(proposal)], buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    expect(saved).toHaveLength(1);
+    // The script writes the new module to the modules file; the next sync loads it with the faculty.
+    const { content, issues } = buildFacultyContent(faculty2, raw, [], saved);
+    expect(issues).toEqual([]);
+    const second = rowsToResources([row(proposal)], content, "2026-11-29");
+    expect(second.rejected).toEqual([]);
+    expect(second.modules).toEqual([]);
+    expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
+  });
+
   it("does not create a module when its row is rejected", () => {
     const { resources, rejected, modules } = rowsToResources(
       [row({ module_id: "", module_name: "VT · Veille technologique", track: "ing-soft", year: "ing3", semester: "s5", title: "TD" })],

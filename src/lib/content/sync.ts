@@ -51,6 +51,8 @@ const hash = (s: string) => {
   for (const unit of new TextEncoder().encode(s.normalize("NFC"))) h = Math.imul(h ^ unit, 0x01000193) >>> 0;
   return h.toString(36);
 };
+/** Id key of a module name: its slug, or `m<hash>` for a name with no Latin letters (Arabic), whose slug is empty. */
+const moduleKey = (name: string) => slug(name) || `m${hash(name)}`;
 const words = (s: string) => ascii(s).split(/[^A-Za-z0-9]+/).filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
 
 /** "FIA · Fondements de l'IA" → code FIA; without a code, initials of the significant words. */
@@ -95,11 +97,10 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     if (slotError) return `new module "${parsed.name}": ${slotError}`;
     // Same name or code already in that semester: reuse it.
     const here = track.years.find((y) => y.id === year.data)?.semesters.find((s) => s.id === semester.data)?.moduleIds ?? [];
-    // A name with no Latin letters has an empty slug: give it a stable id from a hash of the name instead.
-    const key = slug(parsed.name) || `m${hash(parsed.name)}`;
+    const key = moduleKey(parsed.name);
     for (const id of here) {
       const m = faculty.modules.get(id);
-      if (m && (slug(m.name.fr) === key || (m.name.en && slug(m.name.en) === key) || m.code.toUpperCase() === parsed.code)) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
+      if (m && (moduleKey(m.name.fr) === key || (m.name.en && moduleKey(m.name.en) === key) || m.code.toUpperCase() === parsed.code)) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
     }
     let id = `${modulePrefix(track, faculty)}-${key}`;
     const taken = (candidate: string) => faculty.modules.has(candidate) || [...created.values()].some((c) => c.id === candidate && !(c.track === track.id && c.year === year.data && c.semester === semester.data));
