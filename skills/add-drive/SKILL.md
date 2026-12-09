@@ -2,7 +2,7 @@
 name: add-drive
 description: Turn public Google Drive links of USTHB study material into USTHB Library contributions. Reads each Drive, works out the program, year, semester, module and content type (lectures, TD, TP, exams, Beskri series…), proposes modules missing from the catalog, shows the entries for approval, then submits them to library.microclub.info. Use when someone shares USTHB Drive links: the input is free text containing the links, with or without context around them.
 argument-hint: any text with Google Drive links (context optional)
-allowed-tools: Bash(node *) Read Write
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/list-drive.mjs" *) Bash(node "${CLAUDE_SKILL_DIR}/scripts/catalog.mjs" *) Read
 license: MIT
 compatibility: Needs Node.js 18+ and internet access. No browser, account or API key.
 ---
@@ -51,14 +51,14 @@ Never submit:
 
 ## Scripts
 
-They live in `scripts/` next to this file. In Claude Code, use `${CLAUDE_SKILL_DIR}/scripts/…`.
+They live in `scripts/` next to this file. Run them exactly as written below: Claude Code replaces `${CLAUDE_SKILL_DIR}` with this skill's folder, and in that form `list-drive.mjs` and `catalog.mjs` run without a permission prompt. In another agent, replace `${CLAUDE_SKILL_DIR}` with the path of the folder holding this file.
 
 | Script | Does |
 |---|---|
-| `node scripts/list-drive.mjs <link> [depth=3]` | Lists a public folder as a tree (names, sub-folder links). For a single file or Doc link, prints its title. No browser needed. |
-| `node scripts/catalog.mjs [filter…]` | Prints the live catalog: tracks, years, semesters, module IDs and names. Filter by words, e.g. `master iv`, `ing-sec ing4`, `licence-acad`. |
-| `node scripts/submit.mjs <entries.json> --dry-run` | Validates entries against the live catalog (module exists, semester matches, link accessible) and finds duplicates (see "Duplicates"). Sends nothing. |
-| `node scripts/submit.mjs <entries.json>` | Sends the valid entries to the contribution form. Only after the user approves. |
+| `node "${CLAUDE_SKILL_DIR}/scripts/list-drive.mjs" <link> [depth=3]` | Lists a public folder as a tree (names, sub-folder links). For a single file or Doc link, prints its title. No browser needed. |
+| `node "${CLAUDE_SKILL_DIR}/scripts/catalog.mjs" [filter…]` | Prints the live catalog: tracks, years, semesters, module IDs and names. Filter by words, e.g. `master iv`, `ing-sec ing4`, `licence-acad`. |
+| `node "${CLAUDE_SKILL_DIR}/scripts/submit.mjs" <entries.json> --dry-run` | Validates entries against the live catalog (module exists, semester matches, link accessible) and finds duplicates (see "Duplicates"). Sends nothing. |
+| `node "${CLAUDE_SKILL_DIR}/scripts/submit.mjs" <entries.json>` | Sends the valid entries to the contribution form. Only after the user approves. |
 
 ## Workflow
 
