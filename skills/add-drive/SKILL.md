@@ -2,7 +2,7 @@
 name: add-drive
 description: Turn public Google Drive links of USTHB study material into USTHB Library contributions. Reads each Drive, works out the program, year, semester, module and content type (lectures, TD, TP, exams, Beskri series…), proposes modules missing from the catalog, shows the entries for approval, then submits them to library.microclub.info. Use when someone shares USTHB Drive links: the input is free text containing the links, with or without context around them.
 argument-hint: any text with Google Drive links (context optional)
-allowed-tools: Bash(node *) Read Write
+allowed-tools: Bash(node scripts/list-drive.mjs *) Bash(node scripts/catalog.mjs) Bash(node scripts/catalog.mjs *) Read
 license: MIT
 compatibility: Needs Node.js 18+ and internet access. No browser, account or API key.
 ---
