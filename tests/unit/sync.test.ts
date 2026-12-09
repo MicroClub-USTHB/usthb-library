@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseCsvObjects } from "@/lib/csv";
+import { parseCsv, parseCsvObjects, parseCsvTable } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
 import { parseModuleName, parseSheetDate, rowsToResources, syncGuard, SHEET_COLUMNS, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
@@ -172,7 +172,13 @@ describe("syncGuard", () => {
     expect(syncGuard({ ...safe, previousCount: 20, removed: 20 })).toBeNull();
   });
   it("catches a renamed header in a real sheet export", () => {
-    const rows = parseCsvObjects(`Statut,URL,Title,Types\napproved,https://drive.google.com/drive/folders/${ID},TD,td\n`);
-    expect(syncGuard({ ...safe, columns: Object.keys(rows[0] ?? {}) })).toMatch(/`status`/);
+    const { columns } = parseCsvTable(`Statut,URL,Title,Types\napproved,https://drive.google.com/drive/folders/${ID},TD,td\n`);
+    expect(syncGuard({ ...safe, columns })).toMatch(/`status`/);
+  });
+  it("lets a sheet with the right header and no data rows through (catalog forced down to 0, new faculty)", () => {
+    const { columns, rows } = parseCsvTable(`${SHEET_COLUMNS.join(",")}\n`);
+    expect(rows).toEqual([]);
+    expect(syncGuard({ ...safe, columns, previousCount: 0, removed: 0 })).toBeNull();
+    expect(syncGuard({ ...safe, columns, previousCount: 1445, removed: 1445, force: true })).toBeNull();
   });
 });

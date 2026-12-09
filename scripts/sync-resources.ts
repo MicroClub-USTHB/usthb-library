@@ -2,7 +2,7 @@
 // Env: RESOURCES_CSV_URL, SYNC_FORCE=true to allow a large removal. Writes a Markdown summary to $GITHUB_STEP_SUMMARY when present.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseCsvObjects } from "../src/lib/csv.ts";
+import { parseCsvTable } from "../src/lib/csv.ts";
 import { loadContent } from "../src/lib/content/load.ts";
 import { rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
 import { ContributedFile, ResourceFile } from "../src/lib/content/schemas.ts";
@@ -38,7 +38,7 @@ const previous = ResourceFile.parse(JSON.parse(readFileSync(file, "utf8")));
 const faculty = loadContent().byFaculty.get(FACULTY);
 if (!faculty) throw new Error(`faculty ${FACULTY} not found`);
 
-const rows = parseCsvObjects(await fetchCsv(url));
+const { columns, rows } = parseCsvTable(await fetchCsv(url));
 // Guard: a broken/unpublished sheet must never wipe the catalog.
 if (rows.length === 0 && previous.count > 20) {
   summary(`🛑 The sheet returned 0 rows while ${previous.count} resources are published. Aborting without changes.`);
@@ -55,7 +55,7 @@ const removed = previous.resources.filter((r) => !after.has(r.id)).length;
 const changed = JSON.stringify(previous.resources) !== JSON.stringify(resources);
 
 // Guard: a renamed column or a broken QUERY must not empty the catalog either.
-const blocked = syncGuard({ columns: Object.keys(rows[0] ?? {}), previousCount: previous.count, removed, force: process.env.SYNC_FORCE === "true" });
+const blocked = syncGuard({ columns, previousCount: previous.count, removed, force: process.env.SYNC_FORCE === "true" });
 if (blocked) {
   summary(`🛑 Aborting without changes: ${blocked}.`);
   process.exit(1);
