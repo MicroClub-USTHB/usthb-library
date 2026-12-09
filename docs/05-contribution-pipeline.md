@@ -107,7 +107,7 @@ Mapping rules in `src/lib/content/sync.ts`: the module is `module_id_final`, els
 
 Algorithm:
 
-1. `fetch(RESOURCES_CSV_URL)` with a 30-second timeout and 3 retries with backoff. Abort without changing anything if the response is not CSV or has 0 data rows while the current JSON has more than 20 resources. This guards against a broken or unpublished sheet wiping the catalog.
+1. `fetch(RESOURCES_CSV_URL)` with a 30-second timeout and 3 retries with backoff. Abort without changing anything if the response is not CSV or has 0 data rows while the current JSON has more than 20 resources. This guards against a broken or unpublished sheet wiping the catalog. The sync also aborts when the sheet lacks one of the `status`, `url`, `title` or `types` columns (every row would be skipped or rejected), and when it would remove more than 30% of more than 20 published resources; a moderator who really means that removal runs the workflow by hand with **force** ticked.
 2. Parse with the built-in RFC 4180 parser (`src/lib/csv.ts`), header row → object keys.
 3. Map each row to a candidate:
    - `url` → `normalizeDriveUrl()` (see [04-data-model.md](04-data-model.md) §5). Reject on failure.
