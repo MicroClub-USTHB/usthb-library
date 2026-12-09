@@ -3,6 +3,7 @@ import { parseCsv, parseCsvObjects } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
 import { parseModuleName, parseSheetDate, rowsToResources, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
+import { ContributedModule } from "@/lib/content/schemas";
 
 const faculty = loadContent().byFaculty.get("informatique");
 if (!faculty) throw new Error("no faculty");
@@ -111,6 +112,48 @@ describe("rowsToResources", () => {
     expect(resources[0]?.target).toEqual({ kind: "module", moduleId: "soft-veille-technologique" });
   });
 
+  it("creates a valid module from a name with no Latin letters", () => {
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-soft", year: "ing3", semester: "s5" };
+    const { resources, rejected, modules } = rowsToResources([row(proposal)], faculty, "2026-11-28");
+    expect(rejected).toEqual([]);
+    expect(modules).toHaveLength(1);
+    const id = modules[0]?.id ?? "";
+    expect(ContributedModule.safeParse(modules[0]).success).toBe(true);
+    expect(resources[0]?.target).toEqual({ kind: "module", moduleId: id });
+    // The id is permanent: the same name gives the same id on every sync.
+    expect(rowsToResources([row(proposal)], faculty, "2026-11-29").modules[0]?.id).toBe(id);
+  });
+
+  it("reuses a module with no Latin letters on the next sync, once it is saved", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    // The name's first 12 characters end on a space, so the derived code is not what the modules file keeps.
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-ia", year: "ing5", semester: "s9" };
+    const first = rowsToResources([row(proposal)], buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    expect(saved).toHaveLength(1);
+    // The script writes the new module to the modules file; the next sync loads it with the faculty.
+    const { content, issues } = buildFacultyContent(faculty2, raw, [], saved);
+    expect(issues).toEqual([]);
+    const second = rowsToResources([row(proposal)], content, "2026-11-29");
+    expect(second.rejected).toEqual([]);
+    expect(second.modules).toEqual([]);
+    expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
+  });
+
+  it("does not create a module when its row is rejected", () => {
+    const { resources, rejected, modules } = rowsToResources(
+      [row({ module_id: "", module_name: "VT · Veille technologique", track: "ing-soft", year: "ing3", semester: "s5", title: "TD" })],
+      faculty,
+      "2026-11-28",
+    );
+    expect(rejected).toHaveLength(1);
+    expect(resources).toEqual([]);
+    expect(modules).toEqual([]);
+  });
+
   it("reuses an existing module of the same semester instead of duplicating it", () => {
     const { modules, resources } = rowsToResources(
       [row({ module_id: "", module_name: "Génie logiciel", track: "ing-soft", year: "ing3", semester: "s5" }), row({ module_id: "", module_name: "FIA · Fondements de l'IA", track: "ing-soft", year: "ing3", semester: "s5", url: "https://drive.google.com/drive/folders/1BbbbbbbbbbbbbbbbbbbB" })],
@@ -135,6 +178,8 @@ describe("parseModuleName", () => {
   it("reads an explicit code or derives one from the name", () => {
     expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité" });
     expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning" });
+    // No Latin letters: the first 12 characters, trimmed as the modules file saves them.
+    expect(parseModuleName("الخوارزميات المتقدمة")?.code).toBe("الخوارزميات");
   });
 });
 

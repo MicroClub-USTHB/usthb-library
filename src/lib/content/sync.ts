@@ -4,7 +4,7 @@ import { CONTACT } from "../contact.ts";
 import { normalizeDriveUrl } from "../drive.ts";
 import { dedupeResources, resourceId, sortResources } from "./ids.ts";
 import { contributionSlotError, type FacultyContent, type ResolvedTrack } from "./model.ts";
-import { Resource, ResourceType, SemesterId, YearId, type ContributedModule, type ResourceTarget } from "./schemas.ts";
+import { ContributedModule, Resource, ResourceType, SemesterId, YearId, type ResourceTarget } from "./schemas.ts";
 
 // Published tab headers = Form A question titles (values are IDs sent by the site) plus moderator columns
 // (*_final, status, approved_at) that win when filled.
@@ -45,6 +45,14 @@ function parseLanguages(row: SheetRow): ("fr" | "en")[] {
 const STOPWORDS = new Set(["de", "des", "du", "la", "le", "les", "et", "en", "à", "a", "au", "aux", "d", "l", "of", "and", "the", "to", "for", "in", "on"]);
 const ascii = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const slug = (s: string) => ascii(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+/** Short stable hash (FNV-1a, base 36) for names the ASCII slug can't spell, such as Arabic ones. */
+const hash = (s: string) => {
+  let h = 0x811c9dc5;
+  for (const unit of new TextEncoder().encode(s.normalize("NFC"))) h = Math.imul(h ^ unit, 0x01000193) >>> 0;
+  return h.toString(36);
+};
+/** Id key of a module name: its slug, or `m<hash>` for a name with no Latin letters (Arabic), whose slug is empty. */
+const moduleKey = (name: string) => slug(name) || `m${hash(name)}`;
 const words = (s: string) => ascii(s).split(/[^A-Za-z0-9]+/).filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
 
 /** "FIA · Fondements de l'IA" → code FIA; without a code, initials of the significant words. */
@@ -53,7 +61,8 @@ export function parseModuleName(raw: string): { code: string; name: string } | n
   const [first, ...rest] = text.split(/\s+·\s+/);
   const name = (rest.length ? rest.join(" · ") : first ?? "").trim();
   if (name.length < 2) return null;
-  const code = rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase();
+  // Trimmed after slicing, as ContributedModule saves it: a cut can end on a space, and a reused module is matched by its saved code.
+  const code = (rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase()).trim();
   return { code, name };
 }
 
@@ -89,18 +98,22 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     if (slotError) return `new module "${parsed.name}": ${slotError}`;
     // Same name or code already in that semester: reuse it.
     const here = track.years.find((y) => y.id === year.data)?.semesters.find((s) => s.id === semester.data)?.moduleIds ?? [];
-    const key = slug(parsed.name);
+    const key = moduleKey(parsed.name);
     for (const id of here) {
       const m = faculty.modules.get(id);
-      if (m && (slug(m.name.fr) === key || (m.name.en && slug(m.name.en) === key) || m.code.toUpperCase() === parsed.code)) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
+      if (m && (moduleKey(m.name.fr) === key || (m.name.en && moduleKey(m.name.en) === key) || m.code.toUpperCase() === parsed.code)) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
     }
     let id = `${modulePrefix(track, faculty)}-${key}`;
     const taken = (candidate: string) => faculty.modules.has(candidate) || [...created.values()].some((c) => c.id === candidate && !(c.track === track.id && c.year === year.data && c.semester === semester.data));
     for (let n = 2; taken(id); n++) id = `${modulePrefix(track, faculty)}-${key}-${n}`;
     // A Drive's academic year says nothing about when a course started: no `from` here, maintainers set history.
-    const mod = created.get(id) ?? { id, code: parsed.code, name: { fr: parsed.name }, track: track.id, year: year.data, semester: semester.data, addedAt: parseSheetDate(row.approved_at, today) };
-    created.set(id, mod);
-    return mod;
+    const existing = created.get(id);
+    if (existing) return existing;
+    // Checked here: an invalid module written to the modules file would fail `pnpm validate` and block every sync.
+    const mod = ContributedModule.safeParse({ id, code: parsed.code, name: { fr: parsed.name }, track: track.id, year: year.data, semester: semester.data, addedAt: parseSheetDate(row.approved_at, today) });
+    if (!mod.success) return `new module "${parsed.name}": ${mod.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`;
+    created.set(id, mod.data);
+    return mod.data;
   }
 
   rows.forEach((row, i) => {
@@ -160,6 +173,8 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     }
   });
 
-  const modules = [...created.values()].filter((m) => !faculty.modules.has(m.id));
+  // The modules file only grows, so keep a new module only when one of its resources was published.
+  const used = new Set(accepted.flatMap((r) => (r.target.kind === "module" ? [r.target.moduleId] : [])));
+  const modules = [...created.values()].filter((m) => !faculty.modules.has(m.id) && used.has(m.id));
   return { resources: sortResources(dedupeResources(accepted)), rejected, modules };
 }
