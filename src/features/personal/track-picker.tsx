@@ -24,7 +24,10 @@ export function TrackPicker({ catalog, initial, onDone, onRemove }: { catalog: C
 
   const tracks = (catalog?.tracks ?? []).filter((tr) => tr.p === program && !tr.st);
   const track = tracks.find((tr) => tr.id === trackId);
-  const years = track?.y ?? [];
+  // Inherited years (e.g. the L1 common core shared by ACAD/ISIL) have a canonical
+  // page on the source track, not on this one. Offering them here would save an
+  // unsaved track/year pair (and a dead link from the sidebar).
+  const years = (track?.y ?? []).filter((y) => !y.from);
 
   return (
     <form
