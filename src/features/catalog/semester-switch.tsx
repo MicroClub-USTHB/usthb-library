@@ -5,6 +5,7 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useState, useSyncExternalStore } from "react";
 import { isOddSemesterTime } from "@/features/personal/stores";
 import { useI18n } from "@/i18n/i18n-provider";
+import { currentSemester } from "./labels";
 
 const noop = () => () => {};
 
@@ -15,7 +16,7 @@ const noop = () => () => {};
  */
 export function SemesterSwitch({ semesters, children }: { semesters: { id: string; label: string; panel: React.ReactNode }[]; children?: React.ReactNode }) {
   const { messages } = useI18n();
-  const current = useSyncExternalStore(noop, () => semesters.find((_, i) => (i % 2 === 0) === isOddSemesterTime())?.id, () => semesters[0]?.id);
+  const current = useSyncExternalStore(noop, () => currentSemester(semesters, isOddSemesterTime())?.id, () => semesters[0]?.id);
   const [choice, setChoice] = useState<string | null>(null);
   const shown = choice ?? current ?? semesters[0]?.id;
 

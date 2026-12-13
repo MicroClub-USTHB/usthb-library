@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ModuleTile } from "@/components/catalog/module-tile";
 import { Trash2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { currentSemester } from "@/features/catalog/labels";
 import { routes } from "@/features/catalog/routes";
 import { useCatalog } from "@/features/catalog/use-catalog";
 import { format, pick, plural } from "@/i18n/format";
@@ -45,7 +46,7 @@ export function MyTrackHome() {
   if (!track || !year) return null;
 
   const label = `${year.id.toUpperCase()} ${track.c}`;
-  const defaultSemester = year.s.find((_, i) => (i % 2 === 0) === isOddSemesterTime())?.id ?? year.s[0]?.id;
+  const defaultSemester = currentSemester(year.s, isOddSemesterTime())?.id;
   const semester = year.s.find((s) => s.id === (semesterChoice ?? defaultSemester)) ?? year.s[0];
   const counts = new Map<string, number>();
   for (const r of catalog.resources) if (r.t.startsWith("module:")) counts.set(r.t.slice(7), (counts.get(r.t.slice(7)) ?? 0) + 1);

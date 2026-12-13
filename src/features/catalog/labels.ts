@@ -5,6 +5,14 @@ import type { SemesterId, YearId } from "@/lib/content/schemas";
 export const yearLabel = (year: YearId) => year.toUpperCase();
 export const semesterNumber = (semester: SemesterId) => semester.slice(1);
 
+/** S1, S3, S5… → true. Read from the ID, not the position: lists may have empty semesters filtered out. */
+export const isOddSemester = (id: string) => Number(id.slice(1)) % 2 === 1;
+
+/** Semester matching the given period by ID, falling back to the first available one. */
+export function currentSemester<T extends { id: string }>(semesters: readonly T[], odd: boolean): T | undefined {
+  return semesters.find((s) => isOddSemester(s.id) === odd) ?? semesters[0];
+}
+
 /** "L2 ACAD", "ING3 SOFT", "M1 SII". */
 export const trackYearLabel = (track: Pick<ResolvedTrack, "code">, year: YearId) => `${yearLabel(year)} ${track.code}`;
 
