@@ -55,15 +55,15 @@ const hash = (s: string) => {
 const moduleKey = (name: string) => slug(name) || `m${hash(name)}`;
 const words = (s: string) => ascii(s).split(/[^A-Za-z0-9]+/).filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
 
-/** "FIA · Fondements de l'IA" → code FIA; without a code, initials of the significant words. */
-export function parseModuleName(raw: string): { code: string; name: string } | null {
+/** "FIA · Fondements de l'IA" → code FIA (`explicitCode`); without a code, initials of the significant words. */
+export function parseModuleName(raw: string): { code: string; name: string; explicitCode: boolean } | null {
   const text = clean(raw, 120);
   const [first, ...rest] = text.split(/\s+·\s+/);
   const name = (rest.length ? rest.join(" · ") : first ?? "").trim();
   if (name.length < 2) return null;
   // Trimmed after slicing, as ContributedModule saves it: a cut can end on a space, and a reused module is matched by its saved code.
   const code = (rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase()).trim();
-  return { code, name };
+  return { code, name, explicitCode: Boolean(rest.length && first) };
 }
 
 /** Module id prefix used by a track ("soft" for ing-soft), from its existing modules. */
@@ -96,12 +96,13 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     const inherits = track.years.flatMap((y) => (y.inheritedFrom ? [{ year: y.id, from: y.inheritedFrom }] : []));
     const slotError = contributionSlotError({ program: track.program, inherits }, year.data, semester.data);
     if (slotError) return `new module "${parsed.name}": ${slotError}`;
-    // Same name or code already in that semester: reuse it.
+    // Same name, or same code when the contributor wrote one, already in that semester: reuse it. A derived code
+    // (initials, or the first letters of an Arabic name) is shared by different modules, so it never matches.
     const here = track.years.find((y) => y.id === year.data)?.semesters.find((s) => s.id === semester.data)?.moduleIds ?? [];
     const key = moduleKey(parsed.name);
     for (const id of here) {
       const m = faculty.modules.get(id);
-      if (m && (moduleKey(m.name.fr) === key || (m.name.en && moduleKey(m.name.en) === key) || m.code.toUpperCase() === parsed.code)) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
+      if (m && (moduleKey(m.name.fr) === key || (m.name.en && moduleKey(m.name.en) === key) || (parsed.explicitCode && m.code.toUpperCase() === parsed.code))) return { id, code: m.code, name: m.name, track: track.id, year: year.data, semester: semester.data, addedAt: today };
     }
     let id = `${modulePrefix(track, faculty)}-${key}`;
     const taken = (candidate: string) => faculty.modules.has(candidate) || [...created.values()].some((c) => c.id === candidate && !(c.track === track.id && c.year === year.data && c.semester === semester.data));

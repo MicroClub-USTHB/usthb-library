@@ -143,6 +143,39 @@ describe("rowsToResources", () => {
     expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
   });
 
+  it("keeps modules whose derived codes collide apart on every sync", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    const folder = (c: string) => `https://drive.google.com/drive/folders/1${c.repeat(31)}`;
+    // Same derived code: "الخوارزميات" (first 12 characters) and "ML" (initials).
+    const names = ["الخوارزميات المتقدمة", "الخوارزميات الأساسية", "Machine Learning", "Mobile Learning"];
+    const rows = names.map((module_name, i) => row({ module_id: "", module_name, track: "ing-ia", year: "ing5", semester: "s9", url: folder("ABCD"[i] ?? "Z") }));
+    const first = rowsToResources(rows, buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    expect(first.rejected).toEqual([]);
+    expect(new Set(first.modules.map((m) => m.id)).size).toBe(4);
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    const second = rowsToResources(rows, buildFacultyContent(faculty2, raw, [], saved).content, "2026-11-29");
+    expect(second.rejected).toEqual([]);
+    expect(second.modules).toEqual([]);
+    const targets = (r: typeof first) => r.resources.map((x) => [x.id, x.target]);
+    expect(targets(second)).toEqual(targets(first));
+  });
+
+  it("reuses a saved module by an explicit code", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    const proposal = { module_id: "", track: "ing-ia", year: "ing5", semester: "s9" };
+    const first = rowsToResources([row({ ...proposal, module_name: "ML · Machine Learning" })], buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    const second = rowsToResources([row({ ...proposal, module_name: "ML · Apprentissage automatique" })], buildFacultyContent(faculty2, raw, [], saved).content, "2026-11-29");
+    expect(second.modules).toEqual([]);
+    expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
+  });
+
   it("does not create a module when its row is rejected", () => {
     const { resources, rejected, modules } = rowsToResources(
       [row({ module_id: "", module_name: "VT · Veille technologique", track: "ing-soft", year: "ing3", semester: "s5", title: "TD" })],
@@ -176,8 +209,8 @@ describe("rowsToResources", () => {
 
 describe("parseModuleName", () => {
   it("reads an explicit code or derives one from the name", () => {
-    expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité" });
-    expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning" });
+    expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité", explicitCode: true });
+    expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning", explicitCode: false });
     // No Latin letters: the first 12 characters, trimmed as the modules file saves them.
     expect(parseModuleName("الخوارزميات المتقدمة")?.code).toBe("الخوارزميات");
   });
