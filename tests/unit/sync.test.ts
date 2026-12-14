@@ -3,6 +3,7 @@ import { parseCsv, parseCsvObjects } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
 import { parseModuleName, parseSheetDate, rowsToResources, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
+import { ContributedModule } from "@/lib/content/schemas";
 
 const faculty = loadContent().byFaculty.get("informatique");
 if (!faculty) throw new Error("no faculty");
@@ -111,6 +112,93 @@ describe("rowsToResources", () => {
     expect(resources[0]?.target).toEqual({ kind: "module", moduleId: "soft-veille-technologique" });
   });
 
+  it("creates a valid module from a name with no Latin letters", () => {
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-soft", year: "ing3", semester: "s5" };
+    const { resources, rejected, modules } = rowsToResources([row(proposal)], faculty, "2026-11-28");
+    expect(rejected).toEqual([]);
+    expect(modules).toHaveLength(1);
+    const id = modules[0]?.id ?? "";
+    expect(ContributedModule.safeParse(modules[0]).success).toBe(true);
+    expect(resources[0]?.target).toEqual({ kind: "module", moduleId: id });
+    // The id is permanent: the same name gives the same id on every sync.
+    expect(rowsToResources([row(proposal)], faculty, "2026-11-29").modules[0]?.id).toBe(id);
+  });
+
+  it("reuses a module with no Latin letters on the next sync, once it is saved", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    // The name's first 12 characters end on a space, so the derived code is not what the modules file keeps.
+    const proposal = { module_id: "", module_name: "الخوارزميات المتقدمة", track: "ing-ia", year: "ing5", semester: "s9" };
+    const first = rowsToResources([row(proposal)], buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    expect(saved).toHaveLength(1);
+    // The script writes the new module to the modules file; the next sync loads it with the faculty.
+    const { content, issues } = buildFacultyContent(faculty2, raw, [], saved);
+    expect(issues).toEqual([]);
+    const second = rowsToResources([row(proposal)], content, "2026-11-29");
+    expect(second.rejected).toEqual([]);
+    expect(second.modules).toEqual([]);
+    expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
+  });
+
+  it("keeps modules whose derived codes collide apart on every sync", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    const folder = (c: string) => `https://drive.google.com/drive/folders/1${c.repeat(31)}`;
+    // Same derived code: "الخوارزميات" (first 12 characters) and "ML" (initials).
+    const names = ["الخوارزميات المتقدمة", "الخوارزميات الأساسية", "Machine Learning", "Mobile Learning"];
+    const rows = names.map((module_name, i) => row({ module_id: "", module_name, track: "ing-ia", year: "ing5", semester: "s9", url: folder("ABCD"[i] ?? "Z") }));
+    const first = rowsToResources(rows, buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    expect(first.rejected).toEqual([]);
+    expect(new Set(first.modules.map((m) => m.id)).size).toBe(4);
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    const second = rowsToResources(rows, buildFacultyContent(faculty2, raw, [], saved).content, "2026-11-29");
+    expect(second.rejected).toEqual([]);
+    expect(second.modules).toEqual([]);
+    const targets = (r: typeof first) => r.resources.map((x) => [x.id, x.target]);
+    expect(targets(second)).toEqual(targets(first));
+  });
+
+  it("reuses a saved module by an explicit code", () => {
+    const f = loadContent().byFaculty.get("informatique");
+    if (!f) throw new Error("no faculty");
+    const raw = [{ id: "ing-ia", program: "ingenieur" as const, code: "IA", name: { fr: "IA" }, status: "active" as const, mode: "presential" as const, inherits: [], years: [] }];
+    const faculty2 = { ...f.faculty, programs: [{ id: "ingenieur" as const, name: { fr: "Ing" }, trackOrder: ["ing-ia"] }] };
+    const proposal = { module_id: "", track: "ing-ia", year: "ing5", semester: "s9" };
+    const first = rowsToResources([row({ ...proposal, module_name: "ML · Machine Learning" })], buildFacultyContent(faculty2, raw, []).content, "2026-11-28");
+    const saved = first.modules.map((m) => ContributedModule.parse(JSON.parse(JSON.stringify(m))));
+    const second = rowsToResources([row({ ...proposal, module_name: "ML · Apprentissage automatique" })], buildFacultyContent(faculty2, raw, [], saved).content, "2026-11-29");
+    expect(second.modules).toEqual([]);
+    expect(second.resources[0]?.target).toEqual({ kind: "module", moduleId: saved[0]?.id });
+  });
+
+  it("does not create a module when its row is rejected", () => {
+    const { resources, rejected, modules } = rowsToResources(
+      [row({ module_id: "", module_name: "VT · Veille technologique", track: "ing-soft", year: "ing3", semester: "s5", title: "TD" })],
+      faculty,
+      "2026-11-28",
+    );
+    expect(rejected).toHaveLength(1);
+    expect(resources).toEqual([]);
+    expect(modules).toEqual([]);
+  });
+
+  it("does not let a rejected row take the id of a module created in another semester", () => {
+    const proposal = { module_id: "", module_name: "Réseaux mobiles", track: "ing-soft", year: "ing3" };
+    const { rejected, modules, resources } = rowsToResources(
+      [row({ ...proposal, semester: "s5", title: "TD" }), row({ ...proposal, semester: "s6" })],
+      faculty,
+      "2026-11-28",
+    );
+    expect(rejected).toHaveLength(1);
+    expect(modules.map((m) => [m.id, m.semester])).toEqual([["soft-reseaux-mobiles", "s6"]]);
+    expect(resources[0]?.target).toEqual({ kind: "module", moduleId: "soft-reseaux-mobiles" });
+  });
+
   it("reuses an existing module of the same semester instead of duplicating it", () => {
     const { modules, resources } = rowsToResources(
       [row({ module_id: "", module_name: "Génie logiciel", track: "ing-soft", year: "ing3", semester: "s5" }), row({ module_id: "", module_name: "FIA · Fondements de l'IA", track: "ing-soft", year: "ing3", semester: "s5", url: "https://drive.google.com/drive/folders/1BbbbbbbbbbbbbbbbbbbB" })],
@@ -133,8 +221,13 @@ describe("rowsToResources", () => {
 
 describe("parseModuleName", () => {
   it("reads an explicit code or derives one from the name", () => {
-    expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité" });
-    expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning" });
+    expect(parseModuleName("TAQ · Test et assurance qualité")).toEqual({ code: "TAQ", name: "Test et assurance qualité", explicitCode: true });
+    expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning", explicitCode: false });
+    // No Latin letters: the first 12 characters, trimmed as the modules file saves them.
+    expect(parseModuleName("الخوارزميات المتقدمة")?.code).toBe("الخوارزميات");
+    // Cut by character, never inside an emoji: a lone surrogate would end up in the modules file.
+    expect(parseModuleName("😀 😀😀😀😀😀😀😀😀😀😀😀😀")?.code).toBe("😀 😀😀😀😀😀😀😀😀😀😀");
+    expect(parseModuleName("😀😀😀😀😀😀😀😀😀😀😀😀😀 · Emoji")?.code).toBe("😀".repeat(13));
   });
 });
 
