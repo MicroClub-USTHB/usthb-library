@@ -20,15 +20,20 @@ export const REQUIRED_COLUMNS = ["status", "url", "title", "types"] as const sat
 /** Share of published resources one sync may remove before it needs a manual, forced run. */
 export const MAX_REMOVED_SHARE = 0.3;
 
-/** Why this sync must not be written, or null when it is safe. `force` allows a large removal, never a missing column. */
-export function syncGuard(input: { columns: readonly string[]; previousCount: number; removed: number; force: boolean }): string | null {
+/**
+ * Why this sync must not be written, or null when it is safe. `force` allows a large removal, never a missing column,
+ * and never a large removal made mostly of rejected rows: that is a broken sheet (say a renamed column), not a trim.
+ */
+export function syncGuard(input: { columns: readonly string[]; previousCount: number; removed: number; rejected: number; force: boolean }): string | null {
   const missing = REQUIRED_COLUMNS.filter((c) => !input.columns.includes(c));
   if (missing.length) return `the sheet has no ${missing.map((c) => `\`${c}\``).join(", ")} column (renamed or removed?)`;
-  const { previousCount, removed } = input;
-  if (!input.force && previousCount > 20 && removed > previousCount * MAX_REMOVED_SHARE) {
-    return `this sync would remove ${removed} of ${previousCount} published resources (more than ${MAX_REMOVED_SHARE * 100}%). If that is intended, run the workflow by hand with "force"`;
+  const { previousCount, removed, rejected } = input;
+  if (previousCount <= 20 || removed <= previousCount * MAX_REMOVED_SHARE) return null;
+  const share = `this sync would remove ${removed} of ${previousCount} published resources (more than ${MAX_REMOVED_SHARE * 100}%)`;
+  if (rejected * 2 > removed) {
+    return `${share}, and ${rejected} rows are rejected: the sheet looks broken (a renamed or emptied column?), so "force" does not apply. Fix the sheet or the rejected rows first`;
   }
-  return null;
+  return input.force ? null : `${share}. If that is intended, run the workflow by hand with "force"`;
 }
 
 const clean = (s: string | undefined, max: number) =>

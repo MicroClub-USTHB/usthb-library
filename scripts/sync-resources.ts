@@ -54,10 +54,16 @@ const added = resources.filter((r) => !before.has(r.id)).length;
 const removed = previous.resources.filter((r) => !after.has(r.id)).length;
 const changed = JSON.stringify(previous.resources) !== JSON.stringify(resources);
 
+const counts = `| Rows read | ${rows.length} |\n| Published | ${resources.length} |\n| Added | ${added} |\n| Removed | ${removed} |\n| Rejected | ${rejected.length} |`;
+const listRejected = () => {
+  if (rejected.length) summary(`\n### Rejected rows (fix them in the Sheet)\n\n${rejected.map((r) => `- Row ${r.row}: ${r.reason}`).join("\n")}`);
+};
+
 // Guard: a renamed column or a broken QUERY must not empty the catalog either.
-const blocked = syncGuard({ columns, previousCount: previous.count, removed, force: process.env.SYNC_FORCE === "true" });
+const blocked = syncGuard({ columns, previousCount: previous.count, removed, rejected: rejected.length, force: process.env.SYNC_FORCE === "true" });
 if (blocked) {
-  summary(`🛑 Aborting without changes: ${blocked}.`);
+  summary(`🛑 Aborting without changes: ${blocked}.\n\n| | |\n|---|---|\n${counts}`);
+  listRejected();
   process.exit(1);
 }
 
@@ -75,6 +81,6 @@ if (fresh.length) {
   writeFileSync(modulesFile, `${JSON.stringify(next, null, 2)}\n`);
 }
 
-summary(`## Resource sync — ${FACULTY}\n\n| | |\n|---|---|\n| Rows read | ${rows.length} |\n| Published | ${resources.length} |\n| Added | ${added} |\n| Removed | ${removed} |\n| Rejected | ${rejected.length} |\n| New modules | ${fresh.length} |\n| File changed | ${changed || fresh.length ? "yes" : "no"} |`);
+summary(`## Resource sync — ${FACULTY}\n\n| | |\n|---|---|\n${counts}\n| New modules | ${fresh.length} |\n| File changed | ${changed || fresh.length ? "yes" : "no"} |`);
 if (fresh.length) summary(`\n### New modules from contributions\n\n${fresh.map((m) => `- \`${m.id}\` ${m.code} · ${m.name.fr} (${m.track} ${m.year} ${m.semester})`).join("\n")}`);
-if (rejected.length) summary(`\n### Rejected rows (fix them in the Sheet)\n\n${rejected.map((r) => `- Row ${r.row}: ${r.reason}`).join("\n")}`);
+listRejected();

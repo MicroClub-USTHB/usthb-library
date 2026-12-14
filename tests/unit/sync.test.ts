@@ -152,7 +152,7 @@ describe("contributed modules in the content graph", () => {
 });
 
 describe("syncGuard", () => {
-  const safe = { columns: [...SHEET_COLUMNS], previousCount: 1445, removed: 3, force: false };
+  const safe = { columns: [...SHEET_COLUMNS], previousCount: 1445, removed: 3, rejected: 0, force: false };
 
   it("lets a normal sync through", () => {
     expect(syncGuard(safe)).toBeNull();
@@ -180,5 +180,34 @@ describe("syncGuard", () => {
     expect(rows).toEqual([]);
     expect(syncGuard({ ...safe, columns, previousCount: 0, removed: 0 })).toBeNull();
     expect(syncGuard({ ...safe, columns, previousCount: 1445, removed: 1445, force: true })).toBeNull();
+  });
+
+  // The published catalog written back as a sheet, then synced: what the script computes for the guard.
+  const catalog = faculty.resources;
+  const header = "status,url,title,types,scope,module_id_final,track,year,semester";
+  const sheet = (head = header, keep = catalog.length) => {
+    const q = (v = "") => `"${v.replace(/"/g, '""')}"`;
+    const lines = catalog.slice(0, keep).map((r) => {
+      const t = r.target;
+      const target = t.kind === "module" ? ["module", t.moduleId, "", "", ""] : ["collection", "", t.trackId, t.year ?? "", t.semester ?? ""];
+      return [r.status === "reported" ? "reported" : "approved", r.url, r.title, r.types.join(","), ...target].map(q).join(",");
+    });
+    const { columns, rows } = parseCsvTable([head, ...lines].join("\n"));
+    const { resources, rejected } = rowsToResources(rows, faculty, "2026-12-14");
+    const after = new Set(resources.map((r) => r.id));
+    return { columns, previousCount: catalog.length, removed: catalog.filter((r) => !after.has(r.id)).length, rejected: rejected.length };
+  };
+
+  it("refuses a forced sync whose removals are mostly rejected rows (a renamed module_id_final column)", () => {
+    const broken = sheet(header.replace("module_id_final", "Module ID (final)"));
+    expect(broken.removed).toBeGreaterThan(catalog.length * 0.3);
+    expect(syncGuard({ ...broken, force: false })).toMatch(/looks broken/);
+    expect(syncGuard({ ...broken, force: true })).toMatch(/looks broken/);
+  });
+  it("lets a genuine large removal through only when forced", () => {
+    const trimmed = sheet(undefined, Math.floor(catalog.length * 0.6));
+    expect(trimmed.rejected).toBe(0);
+    expect(syncGuard({ ...trimmed, force: false })).toMatch(/run the workflow by hand with "force"/);
+    expect(syncGuard({ ...trimmed, force: true })).toBeNull();
   });
 });
