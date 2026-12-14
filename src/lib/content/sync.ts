@@ -1,5 +1,6 @@
 // Maps published Sheet rows to validated resources. Pure; used by scripts/sync-resources.ts.
 // Column contract and rules: docs/05-contribution-pipeline.md §4–5.
+import type { z } from "zod";
 import { CONTACT } from "../contact.ts";
 import { normalizeDriveUrl } from "../drive.ts";
 import { dedupeResources, resourceId, sortResources } from "./ids.ts";
@@ -53,6 +54,8 @@ const hash = (s: string) => {
 };
 /** Id key of a module name: its slug, or `m<hash>` for a name with no Latin letters (Arabic), whose slug is empty. */
 const moduleKey = (name: string) => slug(name) || `m${hash(name)}`;
+/** One rejection reason from a failed schema check. */
+const issueText = (error: z.ZodError) => error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ");
 const words = (s: string) => ascii(s).split(/[^A-Za-z0-9]+/).filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
 
 /** "FIA · Fondements de l'IA" → code FIA (`explicitCode`); without a code, initials of the significant words. */
@@ -112,7 +115,7 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     if (existing) return existing;
     // Checked here: an invalid module written to the modules file would fail `pnpm validate` and block every sync.
     const mod = ContributedModule.safeParse({ id, code: parsed.code, name: { fr: parsed.name }, track: track.id, year: year.data, semester: semester.data, addedAt: parseSheetDate(row.approved_at, today) });
-    if (!mod.success) return `new module "${parsed.name}": ${mod.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`;
+    if (!mod.success) return `new module "${parsed.name}": ${issueText(mod.error)}`;
     created.set(id, mod.data);
     return mod.data;
   }
@@ -126,6 +129,25 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     const link = normalizeDriveUrl(row.url ?? "");
     if (!link) return reject("not a Google Drive/Docs link");
 
+    const contributor = clean(row.contributor, 60);
+    const academicYear = clean(row.academic_year, 9);
+    const toResource = (target: ResourceTarget) =>
+      Resource.safeParse({
+        id: resourceId(faculty.faculty.id, link.driveId, target),
+        faculty: faculty.faculty.id,
+        target,
+        title: clean(row.title_final || row.title, 120),
+        url: link.url,
+        driveId: link.driveId,
+        driveType: link.driveType,
+        ...(/^20\d{2}-20\d{2}$/.test(academicYear) ? { academicYear } : {}),
+        types: parseTypes(row),
+        languages: parseLanguages(row),
+        ...(contributor && !CONTACT.test(contributor) ? { contributor } : {}),
+        addedAt: parseSheetDate(row.approved_at, today),
+        status: status === "reported" ? "reported" : "active",
+      });
+
     let targets: ResourceTarget[];
     // Moderator override first, then the contributor's answers. Several module IDs (comma-separated) put one
     // subject Drive on every module that teaches it, e.g. the same Compilation course in L3 ACAD and ING3 SOFT.
@@ -135,7 +157,10 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
     if (moduleIds.length && !unknown.length) {
       targets = moduleIds.map((moduleId) => ({ kind: "module", moduleId }));
     } else if ((row.scope ?? "").trim() === "module" && !row.module_id_final && unknown.length === moduleIds.length && (row.module_name ?? "").trim()) {
-      // A course missing from the catalog: the moderator's approval creates it.
+      // A course missing from the catalog: the moderator's approval creates it. The rest of the row is checked first,
+      // so a rejected row never takes a module id that a valid row of another semester would get.
+      const check = toResource({ kind: "module", moduleId: "pending" });
+      if (!check.success) return reject(issueText(check.error));
       const mod = contributedModule(row);
       if (typeof mod === "string") return reject(mod);
       targets = [{ kind: "module", moduleId: mod.id }];
@@ -150,26 +175,9 @@ export function rowsToResources(rows: SheetRow[], faculty: FacultyContent, today
       targets = [{ kind: "collection", trackId, ...(year.success ? { year: year.data } : {}), ...(semester.success ? { semester: semester.data } : {}) }];
     } else return reject("no module: fill module_id_final");
 
-    const contributor = clean(row.contributor, 60);
-    const academicYear = clean(row.academic_year, 9);
     for (const target of targets) {
-      const candidate = {
-        id: resourceId(faculty.faculty.id, link.driveId, target),
-        faculty: faculty.faculty.id,
-        target,
-        title: clean(row.title_final || row.title, 120),
-        url: link.url,
-        driveId: link.driveId,
-        driveType: link.driveType,
-        ...(/^20\d{2}-20\d{2}$/.test(academicYear) ? { academicYear } : {}),
-        types: parseTypes(row),
-        languages: parseLanguages(row),
-        ...(contributor && !CONTACT.test(contributor) ? { contributor } : {}),
-        addedAt: parseSheetDate(row.approved_at, today),
-        status: status === "reported" ? "reported" : "active",
-      };
-      const parsed = Resource.safeParse(candidate);
-      if (!parsed.success) return reject(parsed.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; "));
+      const parsed = toResource(target);
+      if (!parsed.success) return reject(issueText(parsed.error));
       accepted.push(parsed.data);
     }
   });

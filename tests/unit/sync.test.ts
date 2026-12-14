@@ -187,6 +187,18 @@ describe("rowsToResources", () => {
     expect(modules).toEqual([]);
   });
 
+  it("does not let a rejected row take the id of a module created in another semester", () => {
+    const proposal = { module_id: "", module_name: "Réseaux mobiles", track: "ing-soft", year: "ing3" };
+    const { rejected, modules, resources } = rowsToResources(
+      [row({ ...proposal, semester: "s5", title: "TD" }), row({ ...proposal, semester: "s6" })],
+      faculty,
+      "2026-11-28",
+    );
+    expect(rejected).toHaveLength(1);
+    expect(modules.map((m) => [m.id, m.semester])).toEqual([["soft-reseaux-mobiles", "s6"]]);
+    expect(resources[0]?.target).toEqual({ kind: "module", moduleId: "soft-reseaux-mobiles" });
+  });
+
   it("reuses an existing module of the same semester instead of duplicating it", () => {
     const { modules, resources } = rowsToResources(
       [row({ module_id: "", module_name: "Génie logiciel", track: "ing-soft", year: "ing3", semester: "s5" }), row({ module_id: "", module_name: "FIA · Fondements de l'IA", track: "ing-soft", year: "ing3", semester: "s5", url: "https://drive.google.com/drive/folders/1BbbbbbbbbbbbbbbbbbbB" })],
