@@ -65,7 +65,9 @@ export function parseModuleName(raw: string): { code: string; name: string; expl
   const name = (rest.length ? rest.join(" · ") : first ?? "").trim();
   if (name.length < 2) return null;
   // Trimmed after slicing, as ContributedModule saves it: a cut can end on a space, and a reused module is matched by its saved code.
-  const code = (rest.length && first ? first.trim().toUpperCase().slice(0, 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || name.slice(0, 12).toUpperCase()).trim();
+  // Cut by code point: a UTF-16 cut can split an emoji and write a lone surrogate to the modules file.
+  const cut = (s: string, max: number) => [...s].slice(0, max).join("");
+  const code = (rest.length && first ? cut(first.trim().toUpperCase(), 24) : words(name).map((w) => w[0]?.toUpperCase()).join("").slice(0, 12) || cut(name, 12).toUpperCase()).trim();
   return { code, name, explicitCode: Boolean(rest.length && first) };
 }
 

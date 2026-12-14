@@ -225,6 +225,9 @@ describe("parseModuleName", () => {
     expect(parseModuleName("Machine Learning and Deep Learning")).toEqual({ code: "MLDL", name: "Machine Learning and Deep Learning", explicitCode: false });
     // No Latin letters: the first 12 characters, trimmed as the modules file saves them.
     expect(parseModuleName("الخوارزميات المتقدمة")?.code).toBe("الخوارزميات");
+    // Cut by character, never inside an emoji: a lone surrogate would end up in the modules file.
+    expect(parseModuleName("😀 😀😀😀😀😀😀😀😀😀😀😀😀")?.code).toBe("😀 😀😀😀😀😀😀😀😀😀😀");
+    expect(parseModuleName("😀😀😀😀😀😀😀😀😀😀😀😀😀 · Emoji")?.code).toBe("😀".repeat(13));
   });
 });
 
