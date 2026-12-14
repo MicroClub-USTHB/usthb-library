@@ -15,6 +15,37 @@ export const SHEET_COLUMNS = [
 export type SheetRow = Partial<Record<(typeof SHEET_COLUMNS)[number], string>>;
 export type Rejected = { row: number; reason: string };
 
+/** Without one of these, every row is skipped or rejected: a renamed header would empty the catalog. */
+export const REQUIRED_COLUMNS = ["status", "url", "title", "types"] as const satisfies readonly (typeof SHEET_COLUMNS)[number][];
+/** Catalogs this size or smaller skip the removal checks: a small catalog changes by a large share in normal moderation. */
+export const GUARDED_MIN_COUNT = 20;
+/** Share of published resources one sync may remove before it needs a manual, forced run. */
+export const MAX_REMOVED_SHARE = 0.3;
+/** Share of published resources above which a sync that still goes through gets a warning in its summary. */
+export const WARN_REMOVED_SHARE = 0.1;
+
+/**
+ * Why this sync must not be written, or null when it is safe. `force` allows a large removal, never a missing column,
+ * and never a large removal made mostly of rejected rows: that is a broken sheet (say a renamed column), not a trim.
+ */
+export function syncGuard(input: { columns: readonly string[]; previousCount: number; removed: number; rejected: number; force: boolean }): string | null {
+  const missing = REQUIRED_COLUMNS.filter((c) => !input.columns.includes(c));
+  if (missing.length) return `the sheet has no ${missing.map((c) => `\`${c}\``).join(", ")} column (renamed or removed?)`;
+  const { previousCount, removed, rejected } = input;
+  if (previousCount <= GUARDED_MIN_COUNT || removed <= previousCount * MAX_REMOVED_SHARE) return null;
+  const share = `this sync would remove ${removed} of ${previousCount} published resources (more than ${MAX_REMOVED_SHARE * 100}%)`;
+  if (rejected * 2 > removed) {
+    return `${share}, and ${rejected} rows are rejected: the sheet looks broken (a renamed or emptied column?), so "force" does not apply. Fix the sheet or the rejected rows first`;
+  }
+  return input.force ? null : `${share}. If that is intended, run the workflow by hand with "force"`;
+}
+
+/** A warning for a removal large enough to check but below the stop, or null. */
+export function removalWarning({ previousCount, removed }: { previousCount: number; removed: number }): string | null {
+  if (previousCount <= GUARDED_MIN_COUNT || removed <= previousCount * WARN_REMOVED_SHARE || removed > previousCount * MAX_REMOVED_SHARE) return null;
+  return `this sync removes ${removed} of ${previousCount} published resources (more than ${WARN_REMOVED_SHARE * 100}%). Check that the sheet still has every approved row`;
+}
+
 const clean = (s: string | undefined, max: number) =>
   (s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 

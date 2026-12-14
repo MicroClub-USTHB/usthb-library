@@ -1,10 +1,10 @@
 // pnpm sync:resources — pull approved rows from the published Google Sheet CSV into content/resources/<faculty>.json.
-// Env: RESOURCES_CSV_URL. Writes a Markdown summary to $GITHUB_STEP_SUMMARY when present.
+// Env: RESOURCES_CSV_URL, SYNC_FORCE=true to allow a large removal. Writes a Markdown summary to $GITHUB_STEP_SUMMARY when present.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseCsvObjects } from "../src/lib/csv.ts";
+import { parseCsvTable } from "../src/lib/csv.ts";
 import { loadContent } from "../src/lib/content/load.ts";
-import { rowsToResources } from "../src/lib/content/sync.ts";
+import { GUARDED_MIN_COUNT, removalWarning, rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
 import { ContributedFile, ResourceFile } from "../src/lib/content/schemas.ts";
 
 const FACULTY = "informatique";
@@ -38,9 +38,9 @@ const previous = ResourceFile.parse(JSON.parse(readFileSync(file, "utf8")));
 const faculty = loadContent().byFaculty.get(FACULTY);
 if (!faculty) throw new Error(`faculty ${FACULTY} not found`);
 
-const rows = parseCsvObjects(await fetchCsv(url));
+const { columns, rows } = parseCsvTable(await fetchCsv(url));
 // Guard: a broken/unpublished sheet must never wipe the catalog.
-if (rows.length === 0 && previous.count > 20) {
+if (rows.length === 0 && previous.count > GUARDED_MIN_COUNT) {
   summary(`🛑 The sheet returned 0 rows while ${previous.count} resources are published. Aborting without changes.`);
   process.exit(1);
 }
@@ -53,6 +53,19 @@ const after = new Set(resources.map((r) => r.id));
 const added = resources.filter((r) => !before.has(r.id)).length;
 const removed = previous.resources.filter((r) => !after.has(r.id)).length;
 const changed = JSON.stringify(previous.resources) !== JSON.stringify(resources);
+
+const counts = `| Rows read | ${rows.length} |\n| Published | ${resources.length} |\n| Added | ${added} |\n| Removed | ${removed} |\n| Rejected | ${rejected.length} |`;
+const listRejected = () => {
+  if (rejected.length) summary(`\n### Rejected rows (fix them in the Sheet)\n\n${rejected.map((r) => `- Row ${r.row}: ${r.reason}`).join("\n")}`);
+};
+
+// Guard: a renamed column or a broken QUERY must not empty the catalog either.
+const blocked = syncGuard({ columns, previousCount: previous.count, removed, rejected: rejected.length, force: process.env.SYNC_FORCE === "true" });
+if (blocked) {
+  summary(`🛑 Aborting without changes: ${blocked}.\n\n| | |\n|---|---|\n${counts}`);
+  listRejected();
+  process.exit(1);
+}
 
 if (changed) {
   const next: ResourceFile = { generated: true, faculty: FACULTY, syncedAt: new Date().toISOString(), count: resources.length, resources };
@@ -68,6 +81,8 @@ if (fresh.length) {
   writeFileSync(modulesFile, `${JSON.stringify(next, null, 2)}\n`);
 }
 
-summary(`## Resource sync — ${FACULTY}\n\n| | |\n|---|---|\n| Rows read | ${rows.length} |\n| Published | ${resources.length} |\n| Added | ${added} |\n| Removed | ${removed} |\n| Rejected | ${rejected.length} |\n| New modules | ${fresh.length} |\n| File changed | ${changed || fresh.length ? "yes" : "no"} |`);
+summary(`## Resource sync — ${FACULTY}\n\n| | |\n|---|---|\n${counts}\n| New modules | ${fresh.length} |\n| File changed | ${changed || fresh.length ? "yes" : "no"} |`);
+const warning = removalWarning({ previousCount: previous.count, removed });
+if (warning) summary(`\n⚠️ Published, but ${warning}.`);
 if (fresh.length) summary(`\n### New modules from contributions\n\n${fresh.map((m) => `- \`${m.id}\` ${m.code} · ${m.name.fr} (${m.track} ${m.year} ${m.semester})`).join("\n")}`);
-if (rejected.length) summary(`\n### Rejected rows (fix them in the Sheet)\n\n${rejected.map((r) => `- Row ${r.row}: ${r.reason}`).join("\n")}`);
+listRejected();

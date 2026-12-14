@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseCsvObjects } from "@/lib/csv";
+import { parseCsv, parseCsvObjects, parseCsvTable } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
-import { parseModuleName, parseSheetDate, rowsToResources, type SheetRow } from "@/lib/content/sync";
+import { parseModuleName, parseSheetDate, removalWarning, rowsToResources, syncGuard, SHEET_COLUMNS, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
 
 const faculty = loadContent().byFaculty.get("informatique");
@@ -148,5 +148,76 @@ describe("contributed modules in the content graph", () => {
     const { content, issues } = buildFacultyContent(faculty2, raw, [], [{ id: "ia-nlp", code: "NLP", name: { fr: "NLP" }, track: "ing-ia", year: "ing5", semester: "s9", addedAt: "2026-11-28" }]);
     expect(issues).toEqual([]);
     expect(content.modules.get("ia-nlp")?.slots).toEqual([{ trackId: "ing-ia", yearId: "ing5", semesterId: "s9" }]);
+  });
+});
+
+describe("syncGuard", () => {
+  const safe = { columns: [...SHEET_COLUMNS], previousCount: 1445, removed: 3, rejected: 0, force: false };
+
+  it("lets a normal sync through", () => {
+    expect(syncGuard(safe)).toBeNull();
+  });
+  it("stops when a required column was renamed, even when forced", () => {
+    const columns = SHEET_COLUMNS.map((c) => (c === "status" ? "statut" : c));
+    expect(syncGuard({ ...safe, columns })).toMatch(/`status`/);
+    expect(syncGuard({ ...safe, columns, force: true })).toMatch(/`status`/);
+  });
+  it("stops a sync that would remove more than 30% of the catalog unless forced", () => {
+    expect(syncGuard({ ...safe, removed: 1445 })).toMatch(/remove 1445 of 1445/);
+    expect(syncGuard({ ...safe, removed: 434 })).toMatch(/remove 434/);
+    expect(syncGuard({ ...safe, removed: 433 })).toBeNull();
+    expect(syncGuard({ ...safe, removed: 1445, force: true })).toBeNull();
+  });
+  it("does not block a small catalog", () => {
+    expect(syncGuard({ ...safe, previousCount: 20, removed: 20 })).toBeNull();
+  });
+  it("catches a renamed header in a real sheet export", () => {
+    const { columns } = parseCsvTable(`Statut,URL,Title,Types\napproved,https://drive.google.com/drive/folders/${ID},TD,td\n`);
+    expect(syncGuard({ ...safe, columns })).toMatch(/`status`/);
+  });
+  it("lets a sheet with the right header and no data rows through (catalog forced down to 0, new faculty)", () => {
+    const { columns, rows } = parseCsvTable(`${SHEET_COLUMNS.join(",")}\n`);
+    expect(rows).toEqual([]);
+    expect(syncGuard({ ...safe, columns, previousCount: 0, removed: 0 })).toBeNull();
+    expect(syncGuard({ ...safe, columns, previousCount: 1445, removed: 1445, force: true })).toBeNull();
+  });
+
+  // The published catalog written back as a sheet, then synced: what the script computes for the guard.
+  const catalog = faculty.resources;
+  const header = "status,url,title,types,scope,module_id_final,track,year,semester";
+  const sheet = (head = header, keep = catalog.length) => {
+    const q = (v = "") => `"${v.replace(/"/g, '""')}"`;
+    const lines = catalog.slice(0, keep).map((r) => {
+      const t = r.target;
+      const target = t.kind === "module" ? ["module", t.moduleId, "", "", ""] : ["collection", "", t.trackId, t.year ?? "", t.semester ?? ""];
+      return [r.status === "reported" ? "reported" : "approved", r.url, r.title, r.types.join(","), ...target].map(q).join(",");
+    });
+    const { columns, rows } = parseCsvTable([head, ...lines].join("\n"));
+    const { resources, rejected } = rowsToResources(rows, faculty, "2026-12-14");
+    const after = new Set(resources.map((r) => r.id));
+    return { columns, previousCount: catalog.length, removed: catalog.filter((r) => !after.has(r.id)).length, rejected: rejected.length };
+  };
+
+  it("refuses a forced sync whose removals are mostly rejected rows (a renamed module_id_final column)", () => {
+    const broken = sheet(header.replace("module_id_final", "Module ID (final)"));
+    expect(broken.removed).toBeGreaterThan(catalog.length * 0.3);
+    expect(syncGuard({ ...broken, force: false })).toMatch(/looks broken/);
+    expect(syncGuard({ ...broken, force: true })).toMatch(/looks broken/);
+  });
+  it("lets a genuine large removal through only when forced", () => {
+    const trimmed = sheet(undefined, Math.floor(catalog.length * 0.6));
+    expect(trimmed.rejected).toBe(0);
+    expect(syncGuard({ ...trimmed, force: false })).toMatch(/run the workflow by hand with "force"/);
+    expect(syncGuard({ ...trimmed, force: true })).toBeNull();
+  });
+});
+
+describe("removalWarning", () => {
+  it("warns between 10% and the 30% stop, on catalogs the guard covers", () => {
+    expect(removalWarning({ previousCount: 1445, removed: 145 })).toMatch(/removes 145 of 1445/);
+    expect(removalWarning({ previousCount: 1445, removed: 433 })).toMatch(/removes 433/);
+    expect(removalWarning({ previousCount: 1445, removed: 144 })).toBeNull();
+    expect(removalWarning({ previousCount: 1445, removed: 434 })).toBeNull();
+    expect(removalWarning({ previousCount: 20, removed: 5 })).toBeNull();
   });
 });

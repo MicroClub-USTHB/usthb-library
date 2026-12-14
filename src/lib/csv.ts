@@ -35,10 +35,15 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
 }
 
+/** The (trimmed, lowercased) header row as `columns`, even with no data rows, and each data row as an object keyed by it. */
+export function parseCsvTable(text: string): { columns: string[]; rows: Record<string, string>[] } {
+  const [header, ...rows] = parseCsv(text);
+  if (!header) return { columns: [], rows: [] };
+  const columns = header.map((h) => h.trim().toLowerCase());
+  return { columns, rows: rows.map((r) => Object.fromEntries(columns.map((k, i) => [k, (r[i] ?? "").trim()]))) };
+}
+
 /** Rows as objects keyed by the (trimmed, lowercased) header row. */
 export function parseCsvObjects(text: string): Record<string, string>[] {
-  const [header, ...rows] = parseCsv(text);
-  if (!header) return [];
-  const keys = header.map((h) => h.trim().toLowerCase());
-  return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? "").trim()])));
+  return parseCsvTable(text).rows;
 }
