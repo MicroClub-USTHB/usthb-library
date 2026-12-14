@@ -107,7 +107,12 @@ Mapping rules in `src/lib/content/sync.ts`: the module is `module_id_final`, els
 
 Algorithm:
 
-1. `fetch(RESOURCES_CSV_URL)` with a 30-second timeout and 3 retries with backoff. Abort without changing anything if the response is not CSV or has 0 data rows while the current JSON has more than 20 resources. This guards against a broken or unpublished sheet wiping the catalog. The sync also aborts when the sheet lacks one of the `status`, `url`, `title` or `types` columns (every row would be skipped or rejected), and when it would remove more than 30% of more than 20 published resources; a moderator who really means that removal runs the workflow by hand with **force** ticked.
+1. `fetch(RESOURCES_CSV_URL)` with a 30-second timeout and 3 retries with backoff. Abort without changing anything if the response is not CSV or has 0 data rows while the current JSON has more than 20 resources. This guards against a broken or unpublished sheet wiping the catalog. The sync also aborts when the sheet lacks one of the `status`, `url`, `title` or `types` columns (every row would be skipped or rejected), and when it would remove more than 30% of more than 20 published resources. A moderator who really means that removal runs the workflow by hand with **force** ticked. Force does not cover:
+   - a missing column;
+   - a removal where rejected rows outnumber half the removed resources: the sheet is broken (a renamed column, say), so the rejected rows are fixed first;
+   - emptying the catalog: a sheet with 0 data rows is still refused, forced or not ([#13](https://github.com/MicroClub-USTHB/usthb-library/issues/13)).
+
+   The removal check only applies above 20 published resources, on purpose: a small catalog (a new faculty) routinely changes by a large share in one sync, so a percentage would block normal moderation. A renamed column is still caught at any size.
 2. Parse with the built-in RFC 4180 parser (`src/lib/csv.ts`), header row → object keys.
 3. Map each row to a candidate:
    - `url` → `normalizeDriveUrl()` (see [04-data-model.md](04-data-model.md) §5). Reject on failure.
@@ -122,7 +127,7 @@ Algorithm:
 6. Write `content/resources/informatique.json` (2-space JSON, trailing newline).
 7. Print a job summary: added, removed, changed, and rejected rows with the row number and reason, so moderators can fix them.
 
-Rejected rows never fail the job. A crash (network, schema bug) does fail it, and GitHub emails the maintainers.
+Rejected rows never fail the job. A crash (network, schema bug) does fail it, and so does a guard from step 1: the sync then writes nothing, prints the counts and rejected rows, and GitHub emails the maintainers.
 
 ## 6. GitHub Actions
 
@@ -132,7 +137,9 @@ Rejected rows never fail the job. A crash (network, schema bug) does fail it, an
 name: Sync resources
 on:
   schedule: [{ cron: "17 */6 * * *" }]   # every 6 hours, off the hour
-  workflow_dispatch: {}                  # "Run workflow" button for moderators
+  workflow_dispatch:                     # "Run workflow" button for moderators
+    inputs:
+      force: { description: "Publish even if this sync removes more than 30% of the resources", type: boolean, default: false }
 permissions:
   contents: write
 concurrency: { group: sync-resources, cancel-in-progress: false }
@@ -148,7 +155,8 @@ jobs:
         with: { node-version: 26, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm sync:resources
-        env: { RESOURCES_CSV_URL: "${{ vars.RESOURCES_CSV_URL }}" }
+        env: { RESOURCES_CSV_URL: "${{ vars.RESOURCES_CSV_URL }}", SYNC_FORCE: "${{ inputs.force }}" }
+      - run: pnpm validate
       - id: commit
         run: |
           if git diff --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
