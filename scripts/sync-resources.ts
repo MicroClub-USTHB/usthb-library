@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 import { parseCsvTable } from "../src/lib/csv.ts";
 import { loadContent } from "../src/lib/content/load.ts";
-import { rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
+import { removalWarning, rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
 import { ContributedFile, ResourceFile } from "../src/lib/content/schemas.ts";
 
 const FACULTY = "informatique";
@@ -82,5 +82,7 @@ if (fresh.length) {
 }
 
 summary(`## Resource sync — ${FACULTY}\n\n| | |\n|---|---|\n${counts}\n| New modules | ${fresh.length} |\n| File changed | ${changed || fresh.length ? "yes" : "no"} |`);
+const warning = removalWarning({ previousCount: previous.count, removed });
+if (warning) summary(`\n⚠️ Published, but ${warning}.`);
 if (fresh.length) summary(`\n### New modules from contributions\n\n${fresh.map((m) => `- \`${m.id}\` ${m.code} · ${m.name.fr} (${m.track} ${m.year} ${m.semester})`).join("\n")}`);
 listRejected();

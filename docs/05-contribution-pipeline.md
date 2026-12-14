@@ -125,7 +125,7 @@ Algorithm:
 4. Validate with the `Resource` schema. Check that `moduleId` and `trackId` exist in the taxonomy (same loader as the build).
 5. Compute IDs, deduplicate (§4 of the data model), sort.
 6. Write `content/resources/informatique.json` (2-space JSON, trailing newline).
-7. Print a job summary: added, removed, changed, and rejected rows with the row number and reason, so moderators can fix them.
+7. Print a job summary: added, removed, changed, and rejected rows with the row number and reason, so moderators can fix them. A sync that removes more than 10% of more than 20 published resources, but stays under the 30% stop, adds a warning line.
 
 Rejected rows never fail the job. A crash (network, schema bug) does fail it, and so does a guard from step 1: the sync then writes nothing, prints the counts and rejected rows, and GitHub emails the maintainers.
 

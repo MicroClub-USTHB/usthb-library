@@ -19,6 +19,8 @@ export type Rejected = { row: number; reason: string };
 export const REQUIRED_COLUMNS = ["status", "url", "title", "types"] as const satisfies readonly (typeof SHEET_COLUMNS)[number][];
 /** Share of published resources one sync may remove before it needs a manual, forced run. */
 export const MAX_REMOVED_SHARE = 0.3;
+/** Share of published resources above which a sync that still goes through gets a warning in its summary. */
+export const WARN_REMOVED_SHARE = 0.1;
 
 /**
  * Why this sync must not be written, or null when it is safe. `force` allows a large removal, never a missing column,
@@ -34,6 +36,12 @@ export function syncGuard(input: { columns: readonly string[]; previousCount: nu
     return `${share}, and ${rejected} rows are rejected: the sheet looks broken (a renamed or emptied column?), so "force" does not apply. Fix the sheet or the rejected rows first`;
   }
   return input.force ? null : `${share}. If that is intended, run the workflow by hand with "force"`;
+}
+
+/** A warning for a removal large enough to check but below the stop, or null. */
+export function removalWarning({ previousCount, removed }: { previousCount: number; removed: number }): string | null {
+  if (previousCount <= 20 || removed <= previousCount * WARN_REMOVED_SHARE || removed > previousCount * MAX_REMOVED_SHARE) return null;
+  return `this sync removes ${removed} of ${previousCount} published resources (more than ${WARN_REMOVED_SHARE * 100}%). Check that the sheet still has every approved row`;
 }
 
 const clean = (s: string | undefined, max: number) =>

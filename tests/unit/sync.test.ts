@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, parseCsvObjects, parseCsvTable } from "@/lib/csv";
 import { loadContent } from "@/lib/content/load";
-import { parseModuleName, parseSheetDate, rowsToResources, syncGuard, SHEET_COLUMNS, type SheetRow } from "@/lib/content/sync";
+import { parseModuleName, parseSheetDate, removalWarning, rowsToResources, syncGuard, SHEET_COLUMNS, type SheetRow } from "@/lib/content/sync";
 import { buildFacultyContent } from "@/lib/content/model";
 
 const faculty = loadContent().byFaculty.get("informatique");
@@ -209,5 +209,15 @@ describe("syncGuard", () => {
     expect(trimmed.rejected).toBe(0);
     expect(syncGuard({ ...trimmed, force: false })).toMatch(/run the workflow by hand with "force"/);
     expect(syncGuard({ ...trimmed, force: true })).toBeNull();
+  });
+});
+
+describe("removalWarning", () => {
+  it("warns between 10% and the 30% stop, on catalogs the guard covers", () => {
+    expect(removalWarning({ previousCount: 1445, removed: 145 })).toMatch(/removes 145 of 1445/);
+    expect(removalWarning({ previousCount: 1445, removed: 433 })).toMatch(/removes 433/);
+    expect(removalWarning({ previousCount: 1445, removed: 144 })).toBeNull();
+    expect(removalWarning({ previousCount: 1445, removed: 434 })).toBeNull();
+    expect(removalWarning({ previousCount: 20, removed: 5 })).toBeNull();
   });
 });
