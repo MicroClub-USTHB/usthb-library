@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 import { parseCsvTable } from "../src/lib/csv.ts";
 import { loadContent } from "../src/lib/content/load.ts";
-import { removalWarning, rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
+import { GUARDED_MIN_COUNT, removalWarning, rowsToResources, syncGuard } from "../src/lib/content/sync.ts";
 import { ContributedFile, ResourceFile } from "../src/lib/content/schemas.ts";
 
 const FACULTY = "informatique";
@@ -40,7 +40,7 @@ if (!faculty) throw new Error(`faculty ${FACULTY} not found`);
 
 const { columns, rows } = parseCsvTable(await fetchCsv(url));
 // Guard: a broken/unpublished sheet must never wipe the catalog.
-if (rows.length === 0 && previous.count > 20) {
+if (rows.length === 0 && previous.count > GUARDED_MIN_COUNT) {
   summary(`🛑 The sheet returned 0 rows while ${previous.count} resources are published. Aborting without changes.`);
   process.exit(1);
 }
